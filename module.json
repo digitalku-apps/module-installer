@@ -1,0 +1,12 @@
+{
+    "name": "installer",
+    "title": { "id": "Installer", "en": "Installer", "ar": "المثبّت" },
+    "description": {
+        "id": "Pemasangan aplikasi lewat web, CLI interaktif, atau file jawaban",
+        "en": "Install the application from the browser, an interactive CLI or an answers file",
+        "ar": "تثبيت التطبيق من المتصفح أو سطر الأوامر أو ملف إجابات"
+    },
+    "version": "0.1.0",
+    "requires": { "core": "^0.1" },
+    "provider": "Digitalku\\Modules\\Installer\\InstallerServiceProvider"
+}
