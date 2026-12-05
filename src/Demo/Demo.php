@@ -11,6 +11,7 @@ use Digitalku\Core\Auth\Users;
 use Digitalku\Modules\Installer\Events\DemoAccountCreated;
 use Digitalku\Modules\Installer\InstallerRegistry;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -98,7 +99,7 @@ class Demo
         return $this->count() > 0;
     }
 
-    /** Delete every recorded demo row, newest first. Returns the number of rows deleted. */
+    /** Delete every recorded demo row (soft-deletable models permanently), newest first. Returns the number of rows deleted. */
     public function remove(): int
     {
         $deleted = 0;
@@ -111,7 +112,9 @@ class Demo
             }
             foreach ($rows->pluck('model_id')->chunk(500) as $ids) {
                 foreach ($class::query()->withoutGlobalScopes()->whereKey($ids->all())->get() as $model) {
-                    $model->delete();
+                    // Demo rows are removed for good, not moved to the trash.
+                    $softDeletes = in_array(SoftDeletes::class, class_uses_recursive($model), true);
+                    $softDeletes ? $model->forceDelete() : $model->delete();
                     $deleted++;
                 }
             }
