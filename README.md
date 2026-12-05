@@ -49,4 +49,4 @@ app(InstallerRegistry::class)->demo(DemoSeeder::class);                        /
 Langkah = turunan `Steps\Step` (`key`, `fields`, `rules`, `handle`); dipakai bersama oleh web, CLI, dan answers.
 
 ## Lisensi
-AGPL-3.0-only + syarat atribusi Pasal 7(b). Lihat `LICENSE`.
+AGPL-3.0-only. Lihat `LICENSE`.
