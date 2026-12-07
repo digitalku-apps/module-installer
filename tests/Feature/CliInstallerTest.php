@@ -1,6 +1,7 @@
 <?php
 
 use Digitalku\Modules\Installer\Installer;
+use Digitalku\Modules\Installer\Steps\FinishStep;
 use Digitalku\Modules\Installer\Tests\Fixtures\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -94,4 +95,21 @@ it('resumes interactively where the answers file stopped', function () {
 
     expect(Installer::installed())->toBeTrue()
         ->and(setting('general.identity.name'))->toBe('Kampus Interaktif');
+});
+
+it('links public storage when the install finishes, and leaves an existing folder alone', function () {
+    $public = sys_get_temp_dir().'/dk-public-'.uniqid();
+    mkdir($public);
+    app()->usePublicPath($public);
+    config(['filesystems.links' => [$public.'/storage' => storage_path('app/public')]]);
+
+    FinishStep::linkStorage();
+    expect(is_link($public.'/storage'))->toBeTrue();
+
+    unlink($public.'/storage');
+    mkdir($public.'/storage');
+    FinishStep::linkStorage();
+    expect(is_link($public.'/storage'))->toBeFalse()->and(is_dir($public.'/storage'))->toBeTrue();
+    rmdir($public.'/storage');
+    rmdir($public);
 });
