@@ -111,7 +111,9 @@ class Demo
                 continue;
             }
             foreach ($rows->pluck('model_id')->chunk(500) as $ids) {
-                foreach ($class::query()->withoutGlobalScopes()->whereKey($ids->all())->get() as $model) {
+                // Newest first within a type too, so children go before the parents they point to (self-referencing tables).
+                $query = $class::query()->withoutGlobalScopes()->whereKey($ids->all());
+                foreach ($query->orderByDesc($query->getModel()->getKeyName())->get() as $model) {
                     // Demo rows are removed for good, not moved to the trash.
                     $softDeletes = in_array(SoftDeletes::class, class_uses_recursive($model), true);
                     $softDeletes ? $model->forceDelete() : $model->delete();
