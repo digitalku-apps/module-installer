@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Digitalku\Modules\Installer\Console;
 
+use Digitalku\Core\System\About;
 use Digitalku\Modules\Installer\Installer;
 use Digitalku\Modules\Installer\InstallerRegistry;
 use Digitalku\Modules\Installer\Requirements;
@@ -17,6 +18,7 @@ use Digitalku\Modules\Installer\Steps\TwoFactorStep;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Console\Input\StreamableInputInterface;
 use Throwable;
 
 use function Laravel\Prompts\confirm;
@@ -29,12 +31,13 @@ use function Laravel\Prompts\textarea;
 /**
  * php artisan dk:install                         interactive, resumes where it stopped
  * php artisan dk:install --answers=install.json  non-interactive, JSON output (spec 07 §8)
+ * php artisan dk:install --answers=- < x.json    same, answers read from stdin (secrets never touch disk/argv)
  * php artisan dk:install --force                 reinstall (confirm by typing the institution name)
  */
 class InstallCommand extends Command
 {
     protected $signature = 'dk:install
-        {--answers= : Path to install.json (non-interactive)}
+        {--answers= : Path to install.json, or - to read it from stdin (non-interactive)}
         {--force : Reinstall: deletes all application data}
         {--confirm-name= : Institution name, to confirm --force without a prompt}';
 
@@ -124,9 +127,9 @@ class InstallCommand extends Command
 
     private function fromAnswers(InstallerRegistry $registry, string $file): int
     {
-        $answers = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        $answers = json_decode($this->readAnswers($file) ?? '', true);
         if (! is_array($answers)) {
-            return $this->fail_(__('installer::installer.cli.answers_invalid', ['file' => $file]), true);
+            return $this->fail_(__('installer::installer.cli.answers_invalid', ['file' => $file === '-' ? 'stdin' : $file]), true);
         }
 
         $context = new Context(Context::ANSWERS);
@@ -170,6 +173,19 @@ class InstallCommand extends Command
         return $this->report($report, null, $context->get('demo_accounts', []));
     }
 
+    /** "-" reads stdin: the stream set on the input (tests, embedding), otherwise the process stdin. */
+    private function readAnswers(string $file): ?string
+    {
+        if ($file !== '-') {
+            return is_file($file) ? (string) file_get_contents($file) : null;
+        }
+
+        $stream = $this->input instanceof StreamableInputInterface ? $this->input->getStream() : null;
+        $contents = stream_get_contents($stream ?? STDIN);
+
+        return $contents === false ? null : $contents;
+    }
+
     /**
      * @param  list<array<string, mixed>>  $steps
      * @param  array<string, mixed>|null  $failure
@@ -185,7 +201,9 @@ class InstallCommand extends Command
             'steps' => $steps,
             'demo_accounts' => $demo,
             'cron' => FinishStep::cronLine(),
+            'version' => $failure === null ? About::app()['version'] : null,
             'login_url' => $failure === null ? route('dk.login') : null,
+            'admin_url' => $failure === null ? route('dk.admin.dashboard') : null,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
         return $failure === null ? self::SUCCESS : self::FAILURE;

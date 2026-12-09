@@ -1,25 +1,26 @@
 # Module Installer
 
-Installer untuk app Digitalku: web (`/install`), CLI interaktif, dan non-interaktif (`--answers`).
-Spec: `docs/spec/07-installer.md` di monorepo.
+The installer for Digitalku apps: web (`/install`), an interactive CLI, and non-interactive (`--answers`).
+Spec: `docs/spec/07-installer.md` in the monorepo.
 
-- Bertahap & bisa dilanjutkan: progres di `storage/dk-install/state.json`; selesai → `storage/installed.lock`.
-- Sebelum terpasang, semua halaman diarahkan ke `/install`; setelah terpasang `/install` = 404.
-- Langkah: bahasa + setuju lisensi → syarat server → database → migrasi (bertahap, AJAX) → SMTP (opsional)
-  → admin → 2FA → identitas → theme → data demo → selesai.
-- `DK_INSTALL_TOKEN` di `.env` → installer web minta token dulu.
-- Data demo dicatat di `dk_demo_records`; hapus lewat Pengaturan → Sistem → Demo atau `php artisan dk:demo:remove`.
+- Step by step and resumable: progress in `storage/dk-install/state.json`; when done → `storage/installed.lock`.
+- Before installation, every page is redirected to `/install`; after installation `/install` = 404.
+- Steps: language + license agreement → server requirements → database → migration (step by step, AJAX) → SMTP (optional)
+  → admin → 2FA → identity → theme → demo data → done.
+- `DK_INSTALL_TOKEN` in `.env` → the web installer asks for the token first.
+- Demo data is recorded in `dk_demo_records`; remove it through Settings → System → Demo or `php artisan dk:demo:remove`.
 
 ## CLI
 
 ```bash
-php artisan dk:install                          # interaktif, melanjutkan dari langkah terakhir
-php artisan dk:install --answers=install.json   # non-interaktif, output JSON
-php artisan dk:install --force --confirm-name="Nama Institusi"   # pasang ulang (HAPUS semua data)
+php artisan dk:install                          # interactive, resumes from the last step
+php artisan dk:install --answers=install.json   # non-interactive, JSON output
+php artisan dk:install --answers=- < x.json     # same, answers from stdin (secrets never touch disk/argv)
+php artisan dk:install --force --confirm-name="Nama Institusi"   # reinstall (DELETES all data)
 php artisan dk:install:status
 ```
 
-Contoh `install.json` (2FA dilewati di mode answers; atur dari profil setelah login):
+An example `install.json` (2FA is skipped in answers mode; set it up from the profile after signing in):
 
 ```json
 {
@@ -35,18 +36,19 @@ Contoh `install.json` (2FA dilewati di mode answers; atur dari profil setelah lo
 }
 ```
 
-`mail` boleh dihapus (dilewati). Gagal di tengah → perbaiki file, jalankan lagi; langkah yang sudah selesai dilewati.
+`mail` may be removed (skipped). A failure halfway → fix the file and run again; finished steps are skipped.
 
-## Untuk app / modul lain
+## For other apps / modules
 
 ```php
 use Digitalku\Modules\Installer\InstallerRegistry;
 
-app(InstallerRegistry::class)->add(new TahunAkademikStep, after: 'identity'); // langkah tambahan
-app(InstallerRegistry::class)->demo(DemoSeeder::class);                        // seeder data demo
+app(InstallerRegistry::class)->add(new TahunAkademikStep, after: 'identity'); // an extra step
+app(InstallerRegistry::class)->demo(DemoSeeder::class);                        // a demo-data seeder
 ```
 
-Langkah = turunan `Steps\Step` (`key`, `fields`, `rules`, `handle`); dipakai bersama oleh web, CLI, dan answers.
+A step = a subclass of `Steps\Step` (`key`, `fields`, `rules`, `handle`); shared by web, CLI and answers.
+The per-app answer keys are described by `index/schema/install.<app>.schema.json`.
 
-## Lisensi
-AGPL-3.0-only. Lihat `LICENSE`.
+## License
+AGPL-3.0-only. See `LICENSE`.

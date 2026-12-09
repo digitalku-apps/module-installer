@@ -3,8 +3,11 @@
 use Digitalku\Modules\Installer\Installer;
 use Digitalku\Modules\Installer\Steps\FinishStep;
 use Digitalku\Modules\Installer\Tests\Fixtures\User;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 beforeEach(function () {
     $this->dir = sys_get_temp_dir().'/dk-install-'.uniqid();
@@ -43,6 +46,53 @@ it('installs from an answers file and prints JSON', function () {
         ->and(settings()->get('language.default.locale'))->toBe('en');
 
     $this->artisan('dk:install', ['--answers' => answers(), '--no-interaction' => true])->assertFailed();
+});
+
+it('reports version, login and admin URLs on success', function () {
+    $file = answers(['url' => 'https://kampus.test']);
+    Artisan::call('dk:install', ['--answers' => $file, '--no-interaction' => true]);
+    $report = json_decode(Artisan::output(), true);
+
+    expect($report['status'])->toBe('ok')
+        ->and($report['version'])->toBeString()->not->toBe('')
+        ->and($report['login_url'])->toEndWith('/login')
+        ->and($report['admin_url'])->toEndWith('/'.config('dk.admin.prefix', 'admin'));
+});
+
+/** Runs dk:install --answers=- with $stdin as standard input; returns [exit code, output]. */
+function installFromStdin(string $stdin): array
+{
+    $input = new ArrayInput(['--answers' => '-', '--no-interaction' => true]);
+    $input->setInteractive(false);
+    $stream = fopen('php://memory', 'r+');
+    fwrite($stream, $stdin);
+    rewind($stream);
+    $input->setStream($stream);
+    $output = new BufferedOutput;
+    $code = Artisan::all()['dk:install']->run($input, $output);
+
+    return [$code, $output->fetch()];
+}
+
+it('reads the answers from stdin with --answers=-', function () {
+    $json = file_get_contents(answers());
+    unlink(test()->dir.'/install.json'); // nothing on disk
+
+    [$code, $output] = installFromStdin($json);
+
+    expect($code)->toBe(0)
+        ->and(json_decode($output, true)['status'])->toBe('ok')
+        ->and(Installer::installed())->toBeTrue()
+        ->and(User::query()->where('username', 'admin')->exists())->toBeTrue();
+});
+
+it('fails as JSON when stdin is not valid JSON', function () {
+    [$code, $output] = installFromStdin('not json');
+
+    expect($code)->toBe(1)
+        ->and(json_decode($output, true))->toMatchArray(['status' => 'failed'])
+        ->and($output)->toContain('stdin')
+        ->and(Installer::installed())->toBeFalse();
 });
 
 it('reports the failing step as JSON', function () {
