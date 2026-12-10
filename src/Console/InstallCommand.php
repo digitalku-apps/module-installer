@@ -202,11 +202,17 @@ class InstallCommand extends Command
             'demo_accounts' => $demo,
             'cron' => FinishStep::cronLine(),
             'version' => $failure === null ? About::app()['version'] : null,
-            'login_url' => $failure === null ? route('dk.login') : null,
-            'admin_url' => $failure === null ? route('dk.admin.dashboard') : null,
+            'login_url' => $failure === null ? $this->siteUrl('dk.login') : null,
+            'admin_url' => $failure === null ? $this->siteUrl('dk.admin.dashboard') : null,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
         return $failure === null ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** Built on APP_URL from the answers (https stays https), not on the CLI request which has no real host. */
+    private function siteUrl(string $route): string
+    {
+        return rtrim((string) config('app.url'), '/').route($route, [], false);
     }
 
     /** @return array<string, mixed> */

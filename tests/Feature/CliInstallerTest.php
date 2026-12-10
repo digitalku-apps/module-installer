@@ -55,8 +55,8 @@ it('reports version, login and admin URLs on success', function () {
 
     expect($report['status'])->toBe('ok')
         ->and($report['version'])->toBeString()->not->toBe('')
-        ->and($report['login_url'])->toEndWith('/login')
-        ->and($report['admin_url'])->toEndWith('/'.config('dk.admin.prefix', 'admin'));
+        ->and($report['login_url'])->toStartWith('https://kampus.test/')->toEndWith('/login')
+        ->and($report['admin_url'])->toBe('https://kampus.test/'.config('dk.admin.prefix', 'admin'));
 });
 
 /** Runs dk:install --answers=- with $stdin as standard input; returns [exit code, output]. */
